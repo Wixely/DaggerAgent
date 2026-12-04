@@ -10,12 +10,15 @@ permissions:
   contents: write
   packages: write
 
+# The project targets net10.0 and net11.0; both SDK bands are installed so either can build.
 env:
-  DOTNET_VERSION: 10.0.x
+  DOTNET_VERSION: |
+    10.0.x
+    11.0.x
 
 jobs:
   publish:
-    name: Publish ${{ matrix.runtime_id }} ${{ matrix.package_type }}
+    name: Publish ${{ matrix.framework }} ${{ matrix.runtime_id }} ${{ matrix.package_type }}
     runs-on: ubuntu-latest
     # Credentials for the Wixely/acp-csharp GitHub Packages feed (see nuget.config).
     # Same-owner GITHUB_TOKEN can read the fork's package; nuget.config reads these env vars.
@@ -25,18 +28,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        framework: [net10.0, net11.0]
+        runtime_id: [win-x64, linux-x64]
+        package_type: [framework-dependent, self-contained]
         include:
-          - runtime_id: win-x64
-            package_type: framework-dependent
+          - package_type: framework-dependent
             self_contained: false
-          - runtime_id: linux-x64
-            package_type: framework-dependent
-            self_contained: false
-          - runtime_id: win-x64
-            package_type: self-contained
-            self_contained: true
-          - runtime_id: linux-x64
-            package_type: self-contained
+          - package_type: self-contained
             self_contained: true
 
     steps:
@@ -64,7 +62,7 @@ jobs:
           echo "PROJECT_NAME=${project_name}" >> "$GITHUB_ENV"
           echo "PROJECT_FILE=${project_file}" >> "$GITHUB_ENV"
           echo "PACKAGE_VERSION=${package_version}" >> "$GITHUB_ENV"
-          echo "PACKAGE_BASENAME=${project_name}-${{ matrix.runtime_id }}-${{ matrix.package_type }}" >> "$GITHUB_ENV"
+          echo "PACKAGE_BASENAME=${project_name}-${{ matrix.framework }}-${{ matrix.runtime_id }}-${{ matrix.package_type }}" >> "$GITHUB_ENV"
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -75,15 +73,16 @@ jobs:
         run: dotnet restore "${{ env.PROJECT_FILE }}"
 
       - name: Build
-        run: dotnet build "${{ env.PROJECT_FILE }}" -c Release --no-restore
+        run: dotnet build "${{ env.PROJECT_FILE }}" -c Release -f ${{ matrix.framework }} --no-restore
 
       - name: Publish
         run: >
           dotnet publish "${{ env.PROJECT_FILE }}"
           -c Release
+          -f ${{ matrix.framework }}
           -r ${{ matrix.runtime_id }}
           --self-contained ${{ matrix.self_contained }}
-          -o "publish/${{ matrix.runtime_id }}-${{ matrix.package_type }}"
+          -o "publish/${{ matrix.framework }}-${{ matrix.runtime_id }}-${{ matrix.package_type }}"
           -p:PublishSingleFile=true
           -p:EnableCompressionInSingleFile=${{ matrix.self_contained }}
           -p:IncludeNativeLibrariesForSelfExtract=true
@@ -97,7 +96,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "publish/${{ matrix.runtime_id }}-${{ matrix.package_type }}"
+          cd "publish/${{ matrix.framework }}-${{ matrix.runtime_id }}-${{ matrix.package_type }}"
           zip -r "../../${PACKAGE_BASENAME}-${PACKAGE_VERSION}.zip" .
 
       - name: Upload workflow artifact

@@ -1,6 +1,6 @@
 # DaggerAgent
 
-A pure-C# .NET 10 LLM agent that talks to OpenAI-compatible, Anthropic and Ollama endpoints, or drives the Claude Code / Codex / Copilot CLIs as its model. Runs as an interactive terminal UI (TUI), a one-shot CLI, an HTTP service, an ACP agent, or a [Banter](https://github.com/Wixely/Banter) room agent — and is deployable as a Windows Service or a Docker container.
+A pure-C# .NET 10 / .NET 11 LLM agent that talks to OpenAI-compatible, Anthropic and Ollama endpoints, or drives the Claude Code / Codex / Copilot CLIs as its model. Runs as an interactive terminal UI (TUI), a one-shot CLI, an HTTP service, an ACP agent, or a [Banter](https://github.com/Wixely/Banter) room agent — and is deployable as a Windows Service or a Docker container.
 
 ![The DaggerAgent web UI: a job transcript with inline tool calls, the composer, and the tool catalogue.](docs/web-ui.png)
 

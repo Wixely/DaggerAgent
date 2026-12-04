@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <RootNamespace>Daggeragent</RootNamespace>
     <AssemblyName>dagger</AssemblyName>
     <Nullable>enable</Nullable>
@@ -9,6 +9,15 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- Embed icon.ico in the PE header so Windows Explorer / taskbar show it on dagger.exe. -->
     <ApplicationIcon>icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Packages that ship in lockstep with the runtime track the target framework's own band,
+       so each build of the dual target takes the latest servicing release for its runtime. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <RuntimePackageVersion>10.0.15</RuntimePackageVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <RuntimePackageVersion>11.0.0</RuntimePackageVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -47,30 +56,25 @@
          Pulls Banter.Client.Core / Banter.Core / Banter.Protocol behind it, in lockstep. -->
     <PackageReference Include="Banter.Agents.Sdk" Version="0.17.0" />
     <PackageReference Include="DiffPlex" Version="1.9.0" />
-    <!-- Direct pin, not used directly: Microsoft.ML.Tokenizers.Data.O200kBase 2.0.0 hard-pins
-         Microsoft.Bcl.Memory 9.0.4, which carries GHSA-73j8-2gch-69rq (.NET DoS, affects
-         >=9.0.0 <=9.0.13). The parent has not moved, so override the transitive here.
-         Drop this once O200kBase ships a reference to 9.0.14+ / 10.0.4+. -->
-    <PackageReference Include="Microsoft.Bcl.Memory" Version="10.0.14" />
-    <!-- 10.0.11 pulls SQLitePCLRaw.bundle_e_sqlite3 2.1.12, clearing GHSA-2m69-gcr7-jv3q
+    <!-- 10.0.11+ pulls SQLitePCLRaw.bundle_e_sqlite3 2.1.12, clearing GHSA-2m69-gcr7-jv3q
          (vulnerable SQLite in SQLitePCLRaw.lib.e_sqlite3 <= 2.1.11). -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="$(RuntimePackageVersion)" />
     <PackageReference Include="Microsoft.Extensions.AI" Version="10.6.0" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.6.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="$(RuntimePackageVersion)" />
     <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="10.6.0" />
-    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
-    <PackageReference Include="Microsoft.ML.Tokenizers.Data.O200kBase" Version="2.0.0" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="3.0.0" />
+    <PackageReference Include="Microsoft.ML.Tokenizers.Data.O200kBase" Version="3.0.0" />
     <PackageReference Include="ModelContextProtocol" Version="1.3.0" />
     <PackageReference Include="OllamaSharp" Version="5.4.25" />
     <PackageReference Include="OpenAI" Version="2.10.0" />
-    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageReference Include="Serilog.Settings.Configuration" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+    <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
+    <PackageReference Include="Serilog.Settings.Configuration" Version="11.0.1" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="Spectre.Console" Version="0.55.2" />
     <!-- DPAPI wrapping for the Banter agent key at rest on Windows (BanterKeyStore). -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="$(RuntimePackageVersion)" />
     <PackageReference Include="System.CommandLine" Version="3.0.0-preview.4.26230.115" />
   </ItemGroup>
 

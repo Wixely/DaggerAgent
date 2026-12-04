@@ -13,13 +13,20 @@ permissions:
   contents: read
   packages: read
 
+# The project targets net10.0 and net11.0; both SDK bands are installed so either can build.
 env:
-  DOTNET_VERSION: 10.0.x
+  DOTNET_VERSION: |
+    10.0.x
+    11.0.x
 
 jobs:
   build:
-    name: Build and smoke test (linux)
+    name: Build and smoke test (linux, ${{ matrix.framework }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [net10.0, net11.0]
     # Credentials for the Wixely/acp-csharp GitHub Packages feed (see nuget.config).
     env:
       GITHUB_PACKAGES_USER: ${{ github.actor }}
@@ -38,7 +45,7 @@ jobs:
         run: dotnet restore DaggerAgent.csproj
 
       - name: Build
-        run: dotnet build DaggerAgent.csproj -c Release --no-restore
+        run: dotnet build DaggerAgent.csproj -c Release -f ${{ matrix.framework }} --no-restore
 
       # The web UI is served out of the assembly's embedded resources, and their names are
       # produced by an MSBuild transform over %(RecursiveDir). That separator is
@@ -49,7 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dotnet run --project DaggerAgent.csproj -c Release --no-build -- serve &
+          dotnet run --project DaggerAgent.csproj -c Release -f ${{ matrix.framework }} --no-build -- serve &
           server_pid=$!
           trap 'kill "${server_pid}" 2>/dev/null || true' EXIT
 
