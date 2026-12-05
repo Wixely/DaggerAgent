@@ -556,6 +556,9 @@ function renderEndpointForm(e, isNew = false) {
   claudeSkipF.inp.checked = !!e.claudeDangerouslySkipPermissions;
   const codexSandboxF = sel("Codex sandbox", ["", "read-only", "workspace-write", "danger-full-access"], e.codexSandbox || "");
   const codexApprovalF = sel("Codex ask-for-approval", ["", "untrusted", "on-failure", "on-request", "never"], e.codexAskForApproval || "");
+  const codexSkipGitF = field("Codex --skip-git-repo-check (allow a working directory outside a Git repo)", { type: "checkbox" });
+  codexSkipGitF.inp.checked = !!e.codexSkipGitRepoCheck;
+  const codexHomeF = field("Codex home (CODEX_HOME)", { value: e.codexHome || "", placeholder: "(inherit — CODEX_HOME or ~/.codex)" });
   const copilotAllowAllToolsF = field("Copilot --allow-all-tools", { type: "checkbox" });
   copilotAllowAllToolsF.inp.checked = !!e.copilotAllowAllTools;
   const copilotAllowAllPathsF = field("Copilot --allow-all-paths", { type: "checkbox" });
@@ -578,7 +581,9 @@ function renderEndpointForm(e, isNew = false) {
   const codexBlock = el("div", { class: "endpoint-cli-block" },
     el("div", { class: "endpoint-cli-heading text-muted small" }, "Codex CLI permission flags"),
     codexSandboxF.wrap,
-    codexApprovalF.wrap);
+    codexApprovalF.wrap,
+    codexSkipGitF.wrap,
+    codexHomeF.wrap);
   const copilotBlock = el("div", { class: "endpoint-cli-block" },
     el("div", { class: "endpoint-cli-heading text-muted small" }, "GitHub Copilot CLI permission flags"),
     copilotAllowAllToolsF.wrap,
@@ -635,6 +640,8 @@ function renderEndpointForm(e, isNew = false) {
       claudeDangerouslySkipPermissions: claudeSkipF.inp.checked,
       codexSandbox: codexSandboxF.inp.value,
       codexAskForApproval: codexApprovalF.inp.value,
+      codexSkipGitRepoCheck: codexSkipGitF.inp.checked,
+      codexHome: codexHomeF.inp.value,
       copilotAllowAllTools: copilotAllowAllToolsF.inp.checked,
       copilotAllowAllPaths: copilotAllowAllPathsF.inp.checked,
       copilotAllowAllUrls: copilotAllowAllUrlsF.inp.checked,

@@ -110,6 +110,20 @@ public sealed class EndpointConfig
     /// </summary>
     public string CodexAskForApproval { get; set; } = "";
 
+    /// <summary>
+    /// Maps to Codex CLI's <c>exec --skip-git-repo-check</c>. Codex refuses to run outside a
+    /// Git repository unless this is set; enable it for an endpoint whose working directory
+    /// isn't one. Default false, so the check stays on.
+    /// </summary>
+    public bool CodexSkipGitRepoCheck { get; set; }
+
+    /// <summary>
+    /// <c>CODEX_HOME</c> for the Codex process: where it reads its login, <c>config.toml</c>
+    /// and saved sessions. Empty (the default) = inherit DaggerAgent's environment, so an
+    /// explicit <c>CODEX_HOME</c> or Codex's own default home (<c>~/.codex</c>) applies.
+    /// </summary>
+    public string CodexHome { get; set; } = "";
+
     // ── CopilotCli-specific knobs (ignored for other providers) ────────────────────────────────
 
     /// <summary>

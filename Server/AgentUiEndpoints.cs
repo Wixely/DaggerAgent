@@ -93,6 +93,8 @@ public static class AgentUiEndpoints
                 if (patch.ClaudeDangerouslySkipPermissions is bool skip) target.ClaudeDangerouslySkipPermissions = skip;
                 if (patch.CodexSandbox is not null) target.CodexSandbox = patch.CodexSandbox;
                 if (patch.CodexAskForApproval is not null) target.CodexAskForApproval = patch.CodexAskForApproval;
+                if (patch.CodexSkipGitRepoCheck is bool cxSkipGit) target.CodexSkipGitRepoCheck = cxSkipGit;
+                if (patch.CodexHome is not null) target.CodexHome = patch.CodexHome.Trim();
                 if (patch.CopilotAllowAllTools is bool cpAllowAll) target.CopilotAllowAllTools = cpAllowAll;
                 if (patch.CopilotAllowAllPaths is bool cpAllowPaths) target.CopilotAllowAllPaths = cpAllowPaths;
                 if (patch.CopilotAllowAllUrls is bool cpAllowUrls) target.CopilotAllowAllUrls = cpAllowUrls;
@@ -767,6 +769,8 @@ public static class AgentUiEndpoints
         claudeDangerouslySkipPermissions = e.ClaudeDangerouslySkipPermissions,
         codexSandbox = e.CodexSandbox,
         codexAskForApproval = e.CodexAskForApproval,
+        codexSkipGitRepoCheck = e.CodexSkipGitRepoCheck,
+        codexHome = e.CodexHome,
         copilotAllowAllTools = e.CopilotAllowAllTools,
         copilotAllowAllPaths = e.CopilotAllowAllPaths,
         copilotAllowAllUrls = e.CopilotAllowAllUrls,
@@ -840,6 +844,8 @@ internal sealed record EndpointPatch(
     bool? ClaudeDangerouslySkipPermissions = null,
     string? CodexSandbox = null,
     string? CodexAskForApproval = null,
+    bool? CodexSkipGitRepoCheck = null,
+    string? CodexHome = null,
     bool? CopilotAllowAllTools = null,
     bool? CopilotAllowAllPaths = null,
     bool? CopilotAllowAllUrls = null,
