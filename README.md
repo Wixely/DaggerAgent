@@ -88,6 +88,18 @@ Ollama server alongside Anthropic:
 
 (Note the Ollama URL does **not** end in `/v1` — that's only for its OpenAI-compat shim. Use `http://localhost:11434` for the native protocol.)
 
+A `CodexCli` endpoint runs `codex exec` with the Codex home it inherits (`CODEX_HOME`, or
+`~/.codex`), so it uses your existing Codex login and finds earlier sessions when it resumes.
+MCP servers marked `PassthroughToCli` are added as `-c` config overrides for that run only;
+your `config.toml` isn't changed. Codex-only endpoint settings:
+
+| Setting | Effect |
+|---------|--------|
+| `CodexSandbox` | `--sandbox` (`read-only`, `workspace-write`, `danger-full-access`). Empty = Codex default. |
+| `CodexAskForApproval` | `--ask-for-approval` (`untrusted`, `on-failure`, `on-request`, `never`). Empty = Codex default. |
+| `CodexSkipGitRepoCheck` | `--skip-git-repo-check`. Codex won't run outside a Git repository without it; off by default. |
+| `CodexHome` | `CODEX_HOME` for this endpoint only. Empty = inherit. |
+
 Optional per-endpoint fields: `MaxContextTokens` (size compression to this model's window
 instead of the global `Agent:CompressionThreshold`), `MaxOutputTokens`, `RequestTimeoutSeconds`,
 and `Enabled` (hide it from the UI without deleting it).

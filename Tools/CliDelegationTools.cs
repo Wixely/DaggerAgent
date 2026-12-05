@@ -104,7 +104,7 @@ public sealed class CliDelegationTools
                     },
                     buildConfig: CliMcpConfigBuilder.BuildClaudeConfig,
                     configFileName: "claude-mcp.json",
-                    envVarsOverride: null,
+                    environment: null,
                     parseStdout: stdout => ParseClaudeStreamJsonResultAndStashSession(stdout, jobId, cwd),
                     workingDirectory: workingDirectory,
                     onStdoutLine: relay.OnLine,
@@ -137,30 +137,34 @@ public sealed class CliDelegationTools
                     _sessions.Clear(jobId, "codex");
                 }
             }
-            // Codex picks its config from CODEX_HOME/config.toml — point it at our temp dir.
+            // MCP servers go in as -c overrides on top of the inherited CODEX_HOME, which holds
+            // the user's login and the sessions `exec resume` looks up — a temp home hides both.
+            var mcp = CliMcpConfigBuilder.BuildCodexConfigOverrides(_mcp.Servers.Where(s => s.Enabled && s.PassthroughToCli));
+            foreach (var skipped in mcp.Skipped)
+                _log.LogWarning("delegate_to_codex: MCP server {Server} not passed to Codex", skipped);
             return await RunCliAsync(
                 binary: ResolveCliBinary(_toolsOptions.CodexCliPath, "codex"),
                 buildArgs: _ =>
                 {
                     var list = new List<string>();
+                    foreach (var o in mcp.ConfigOverrides)
+                    {
+                        list.Add("-c");
+                        list.Add(o);
+                    }
+                    list.Add("exec");
                     // Codex resumes via `codex exec resume <sessionId>` subcommand.
                     if (!string.IsNullOrWhiteSpace(resumeSession))
                     {
-                        list.Add("exec");
                         list.Add("resume");
                         list.Add(resumeSession);
-                        list.Add(task);
                     }
-                    else
-                    {
-                        list.Add("exec");
-                        list.Add(task);
-                    }
+                    list.Add(task);
                     return list;
                 },
-                buildConfig: CliMcpConfigBuilder.BuildCodexConfig,
-                configFileName: "config.toml",
-                envVarsOverride: tmpDir => new Dictionary<string, string> { ["CODEX_HOME"] = tmpDir },
+                buildConfig: null,
+                configFileName: null,
+                environment: mcp.Environment,
                 parseStdout: stdout => ParseCodexResultAndStashSession(stdout, jobId, cwd),
                 workingDirectory: workingDirectory,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -213,7 +217,7 @@ public sealed class CliDelegationTools
                 configFileName: "copilot-mcp.json",
                 // No COPILOT_HOME override: the subprocess must inherit the user's auth from
                 // ~/.copilot/auth. See CliChatClient's Copilot branch for the same rationale.
-                envVarsOverride: null,
+                environment: null,
                 parseStdout: stdout => ParseCopilotJsonlAndStashSession(stdout, jobId, cwd),
                 workingDirectory: workingDirectory,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -280,9 +284,9 @@ public sealed class CliDelegationTools
     private async Task<string> RunCliAsync(
         string binary,
         Func<string, IEnumerable<string>> buildArgs,
-        Func<IEnumerable<McpServerConfig>, string> buildConfig,
-        string configFileName,
-        Func<string, IDictionary<string, string>>? envVarsOverride,
+        Func<IEnumerable<McpServerConfig>, string>? buildConfig,
+        string? configFileName,
+        IReadOnlyDictionary<string, string>? environment,
         Func<string, string> parseStdout,
         string? workingDirectory,
         CancellationToken cancellationToken,
@@ -301,8 +305,13 @@ public sealed class CliDelegationTools
 
         try
         {
-            var configPath = Path.Combine(tempDir, configFileName);
-            await File.WriteAllTextAsync(configPath, buildConfig(passthrough), cancellationToken).ConfigureAwait(false);
+            // A CLI that takes its MCP servers some other way (Codex: -c overrides) has no file.
+            var configPath = "";
+            if (buildConfig is not null && configFileName is not null)
+            {
+                configPath = Path.Combine(tempDir, configFileName);
+                await File.WriteAllTextAsync(configPath, buildConfig(passthrough), cancellationToken).ConfigureAwait(false);
+            }
 
             var psi = new ProcessStartInfo
             {
@@ -318,9 +327,9 @@ public sealed class CliDelegationTools
                 CreateNoWindow = true,
             };
             foreach (var arg in buildArgs(configPath)) psi.ArgumentList.Add(arg);
-            if (envVarsOverride is not null)
+            if (environment is not null)
             {
-                foreach (var (k, v) in envVarsOverride(tempDir))
+                foreach (var (k, v) in environment)
                     psi.Environment[k] = v;
             }
 

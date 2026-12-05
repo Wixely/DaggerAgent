@@ -204,6 +204,7 @@ public sealed class ChatClientFactory
             ClaudeDangerouslySkipPermissions: endpoint.ClaudeDangerouslySkipPermissions,
             CodexSandbox: endpoint.CodexSandbox,
             CodexAskForApproval: endpoint.CodexAskForApproval,
+            CodexSkipGitRepoCheck: endpoint.CodexSkipGitRepoCheck,
             CopilotAllowAllTools: endpoint.CopilotAllowAllTools,
             CopilotAllowAllPaths: endpoint.CopilotAllowAllPaths,
             CopilotAllowAllUrls: endpoint.CopilotAllowAllUrls,
@@ -222,7 +223,8 @@ public sealed class ChatClientFactory
             sessions: _cliSessions,
             logger: _loggerFactory.CreateLogger<CliChatClient>(),
             binaryPathOverride: string.IsNullOrWhiteSpace(binaryPath) ? null : binaryPath,
-            permission: permission);
+            permission: permission,
+            codexHome: endpoint.CodexHome);
     }
 
     private IChatClient CreateOpenAiCompatibleClient(EndpointConfig endpoint, string model)

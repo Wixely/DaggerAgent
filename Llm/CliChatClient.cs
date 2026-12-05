@@ -40,6 +40,7 @@ public sealed class CliChatClient : IChatClient
     private readonly McpOptions _mcp;
     private readonly CliSessionStore _sessions;
     private readonly PermissionFlags _permission;
+    private readonly string? _codexHome;
     private readonly ILogger _log;
 
     public CliChatClient(
@@ -52,8 +53,10 @@ public sealed class CliChatClient : IChatClient
         CliSessionStore sessions,
         ILogger logger,
         string? binaryPathOverride = null,
-        PermissionFlags? permission = null)
+        PermissionFlags? permission = null,
+        string? codexHome = null)
     {
+        _codexHome = codexHome;
         _kind = kind;
         var defaultBinary = kind switch
         {
@@ -77,7 +80,7 @@ public sealed class CliChatClient : IChatClient
     /// <summary>
     /// Per-endpoint permission configuration. Maps to <c>--permission-mode</c> / <c>--allowedTools</c>
     /// / <c>--dangerously-skip-permissions</c> for Claude, <c>--sandbox</c> / <c>--ask-for-approval</c>
-    /// for Codex, and <c>--allow-all-tools</c> / <c>--allow-all-paths</c> / <c>--allow-all-urls</c>
+    /// / <c>--skip-git-repo-check</c> for Codex, and <c>--allow-all-tools</c> / <c>--allow-all-paths</c> / <c>--allow-all-urls</c>
     /// / <c>--autopilot</c> / <c>--allow-tool</c> / <c>--deny-tool</c> / <c>--no-ask-user</c> for
     /// Copilot. Empty / default values mean "don't emit the flag at all" — the CLI's own default
     /// applies in that case.
@@ -88,6 +91,7 @@ public sealed class CliChatClient : IChatClient
         bool ClaudeDangerouslySkipPermissions = false,
         string CodexSandbox = "",
         string CodexAskForApproval = "",
+        bool CodexSkipGitRepoCheck = false,
         bool CopilotAllowAllTools = false,
         bool CopilotAllowAllPaths = false,
         bool CopilotAllowAllUrls = false,
@@ -98,6 +102,48 @@ public sealed class CliChatClient : IChatClient
         bool CopilotNoAskUser = false)
     {
         public static readonly PermissionFlags None = new();
+    }
+
+    /// <summary>
+    /// Argument list for one Codex turn:
+    /// <c>codex [-c …] [--ask-for-approval X] exec --json [--sandbox X] [--skip-git-repo-check] [resume ID] PROMPT</c>.
+    /// <c>--ask-for-approval</c> is a top-level Codex option that <c>exec</c> rejects, so it goes
+    /// before the subcommand; the rest are <c>exec</c> options and go after it, ahead of the
+    /// <c>resume</c> subcommand so new and resumed turns get the same flags.
+    /// </summary>
+    internal static List<string> BuildCodexArguments(
+        PermissionFlags permission, IReadOnlyList<string> configOverrides, string? resumeSession, string prompt)
+    {
+        var args = new List<string>();
+        foreach (var o in configOverrides)
+        {
+            args.Add("-c");
+            args.Add(o);
+        }
+        if (!string.IsNullOrWhiteSpace(permission.CodexAskForApproval))
+        {
+            args.Add("--ask-for-approval");
+            args.Add(permission.CodexAskForApproval.Trim());
+        }
+        args.Add("exec");
+        // --json prints one event per line (thread.started, item.completed, …) so each
+        // agent message streams as it completes and the thread id arrives as data.
+        args.Add("--json");
+        if (!string.IsNullOrWhiteSpace(permission.CodexSandbox))
+        {
+            args.Add("--sandbox");
+            args.Add(permission.CodexSandbox.Trim());
+        }
+        // Codex refuses to run exec outside a Git repository unless told otherwise. Opt-in
+        // per endpoint so a repo working directory keeps the check.
+        if (permission.CodexSkipGitRepoCheck) args.Add("--skip-git-repo-check");
+        if (!string.IsNullOrWhiteSpace(resumeSession))
+        {
+            args.Add("resume");
+            args.Add(resumeSession);
+        }
+        args.Add(prompt);
+        return args;
     }
 
     public void Dispose() { }
@@ -404,31 +450,18 @@ public sealed class CliChatClient : IChatClient
             }
             else if (_kind == CliKind.Codex)
             {
-                var configPath = Path.Combine(tempDir, "config.toml");
-                await File.WriteAllTextAsync(configPath, CliMcpConfigBuilder.BuildCodexConfig(passthrough), ct).ConfigureAwait(false);
-                psi.Environment["CODEX_HOME"] = tempDir;
-                psi.ArgumentList.Add("exec");
-                // --json prints one event per line (thread.started, item.completed, …) so each
-                // agent message streams as it completes and the thread id arrives as data.
-                psi.ArgumentList.Add("--json");
-                // Codex's sandbox / approval flags belong before the `resume` subcommand vs the
-                // prompt itself — Codex parses global flags first, then the subcommand.
-                if (!string.IsNullOrWhiteSpace(_permission.CodexSandbox))
-                {
-                    psi.ArgumentList.Add("--sandbox");
-                    psi.ArgumentList.Add(_permission.CodexSandbox.Trim());
-                }
-                if (!string.IsNullOrWhiteSpace(_permission.CodexAskForApproval))
-                {
-                    psi.ArgumentList.Add("--ask-for-approval");
-                    psi.ArgumentList.Add(_permission.CodexAskForApproval.Trim());
-                }
-                if (!string.IsNullOrWhiteSpace(resumeSession))
-                {
-                    psi.ArgumentList.Add("resume");
-                    psi.ArgumentList.Add(resumeSession!);
-                }
-                psi.ArgumentList.Add(prompt);
+                // MCP servers go in as -c overrides on top of the user's own CODEX_HOME, which
+                // holds their login, config and the sessions `exec resume` looks up. Replacing
+                // it with a temp home would hide all three. CodexHome on the endpoint points it
+                // somewhere else explicitly; otherwise Codex's normal lookup applies.
+                var mcp = CliMcpConfigBuilder.BuildCodexConfigOverrides(passthrough);
+                foreach (var skipped in mcp.Skipped)
+                    _log.LogWarning("CLI {Binary}: MCP server {Server} not passed to Codex", _binary, skipped);
+                foreach (var (k, v) in mcp.Environment) psi.Environment[k] = v;
+                if (!string.IsNullOrWhiteSpace(_codexHome))
+                    psi.Environment["CODEX_HOME"] = _codexHome.Trim();
+                foreach (var arg in BuildCodexArguments(_permission, mcp.ConfigOverrides, resumeSession, prompt))
+                    psi.ArgumentList.Add(arg);
             }
             else // Copilot
             {
@@ -586,6 +619,11 @@ public sealed class CliChatClient : IChatClient
                 var detail = trimmedErr.Length > 0
                     ? trimmedErr
                     : (trimmedOut.Length > 0 ? $"(no stderr; stdout was: {trimmedOut})" : "(no stderr or stdout)");
+                // Codex's repository check names the flag that skips it; point at the endpoint
+                // setting rather than leaving the user to map the flag back to config.
+                if (_kind == CliKind.Codex && !_permission.CodexSkipGitRepoCheck
+                    && (stderr + stdout).Contains("skip-git-repo-check", StringComparison.OrdinalIgnoreCase))
+                    detail += $"\nThe working directory ({_cwd}) is not a trusted Git repository. Enable CodexSkipGitRepoCheck on this endpoint to run Codex outside a Git repository.";
                 return Failed($"Error: {_binary} exited with code {proc.ExitCode}.\n{detail}");
             }
 
